@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shopping list</title>
+<meta name="claude:search" content="A simple phone-friendly shopping list that two people can share and update together. Add items by typing or by speaking with the microphone button. Items sit in a vertical list on a light background; press and hold an item to strike it through as bought, and discard the whole list when finished. Similar to a grocery checklist app.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f7f5;--ink:#1c2a24;--mute:#6b7a73;--line:#dbe4df;--accent:#1f7a55;--accent-ink:#fff;--card:#fff;--danger:#b3372e;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font-family:Figtree,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.app{max-width:560px;height:100%;margin:0 auto;display:flex;flex-direction:column}
+header{padding:20px 20px 8px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-size:30px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
+h1 svg{display:block;width:76px;height:66px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.count{color:var(--mute);font-size:14px;margin-top:4px}
+.discard{border:1px solid var(--line);background:var(--card);color:var(--danger);font:inherit;font-weight:600;font-size:14px;padding:10px 14px;border-radius:10px;min-height:44px}
+.discard[disabled]{opacity:.4}
+.acts{display:flex;gap:8px}
+.discard.share{color:var(--accent)}
+main{flex:1;overflow-y:auto;padding:8px 16px 16px}
+ul{list-style:none;margin:0;padding:0}
+li{background:var(--card);border-bottom:1px solid var(--line);padding:0 16px;min-height:60px;display:flex;align-items:center;gap:14px;font-size:19px;user-select:none;-webkit-user-select:none;touch-action:pan-y;-webkit-touch-callout:none;transition:background .2s}
+li:first-child{border-radius:14px 14px 0 0}
+li:last-child{border-radius:0 0 14px 14px;border-bottom:0}
+li:only-child{border-radius:14px}
+li .box{flex:none;width:22px;height:22px;border:2px solid #b7c6bf;border-radius:7px;display:grid;place-items:center;transition:all .2s}
+li .txt{flex:1;padding:14px 0;word-break:break-word;text-decoration:line-through transparent 2px;transition:color .2s,text-decoration-color .2s}
+li.done{background:#eef3f0}
+li.done .box{background:var(--accent);border-color:var(--accent)}
+li.done .box::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+li.done .txt{color:var(--mute);text-decoration-color:var(--mute)}
+li.pressing{background:#e6efe9}
+li .del{flex:none;width:44px;height:44px;margin-right:-10px;border:0;background:transparent;color:var(--mute);border-radius:50%;display:grid;place-items:center;cursor:pointer}
+li .del:active{background:#e8d9d7;color:var(--danger)}
+li .del:focus-visible{outline:3px solid #7bc2a0}
+li .del svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.empty{text-align:center;color:var(--mute);padding:56px 24px;line-height:1.5}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.hint{font-size:13px;color:var(--mute);text-align:center;padding:6px 16px 10px;min-height:30px}
+.hint.live{color:var(--accent);font-weight:600}
+.hint.err{color:var(--danger)}
+footer{background:var(--card);border-top:1px solid var(--line);padding:10px 12px;display:flex;gap:8px;align-items:center}
+input{flex:1;min-width:0;font:inherit;font-size:18px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:0 14px;height:52px}
+input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.btn{flex:none;width:52px;height:52px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);cursor:pointer}
+.btn.mic{background:var(--card);color:var(--accent);border:2px solid var(--accent)}
+.btn.mic.on{background:var(--danger);border-color:var(--danger);color:#fff;animation:pulse 1.2s infinite}
+.btn:focus-visible,.discard:focus-visible{outline:3px solid #7bc2a0;outline-offset:2px}
+.btn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(179,55,46,.18)}}
+@media (prefers-reduced-motion:reduce){.btn.mic.on{animation:none}*{transition:none!important}}
+.sheet{position:fixed;inset:0;background:rgba(28,42,36,.4);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.show{display:flex}
+.panel{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.panel h2{margin:0 0 6px;font-size:21px}
+.panel p{margin:0 0 18px;color:var(--mute)}
+.row{display:flex;gap:10px}
+.row button{flex:1;height:52px;border-radius:12px;font:inherit;font-weight:700;font-size:16px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row .go{background:var(--danger);border-color:var(--danger);color:#fff}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div><h1><span class="sr">Shopping list</span><svg viewBox="0 0 64 56" aria-hidden="true"><path d="M15 27C15 3 49 3 49 27" fill="none" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/><rect x="9" y="10" width="9" height="28" rx="4.5" transform="rotate(-18 14 26)" fill="#e2a85c"/><path d="M27 28C21 14 29 8 32 5C35 8 43 14 37 28Z" fill="#3c9a62"/><path d="M41 28L51 12" stroke="#ee8a2b" stroke-width="5" stroke-linecap="round"/><path d="M51 12l3-5M51 12l-1-6M51 12l5-2" stroke="#3c9a62" stroke-width="2" stroke-linecap="round"/><circle cx="22" cy="27" r="6" fill="#d9453a"/><path d="M22 21q1-3 3-3" stroke="#3c9a62" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M8 27H56L51 50Q50.500 52 48 52H16Q13.500 52 13 50Z" fill="#c98a4b"/><path d="M10 34H54M12 41H52M13.500 47H50.500M22 28L24 52M32 28V52M42 28L40 52" stroke="#a8692f" stroke-width="1.4" fill="none"/><rect x="6" y="24" width="52" height="5" rx="2.500" fill="#a8692f"/></svg></h1><div class="count" id="count"></div></div>
+    <div class="acts"><button class="discard share" id="share">Share</button><button class="discard" id="discard">Discard list</button></div>
+  </header>
+  <main><ul id="list"></ul><div class="empty" id="empty"><b>Nothing on the list</b>Type an item below or tap the microphone and say it.</div></main>
+  <div class="hint" id="hint">Press and hold an item to mark it as bought.</div>
+  <footer>
+    <button class="btn mic" id="mic" aria-label="Add by voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <input id="in" type="text" placeholder="Add an item" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" aria-label="Item">
+    <button class="btn" id="add" aria-label="Add item"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  </footer>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="st">
+  <div class="panel"><h2 id="st">Discard this list?</h2><p id="sp"></p>
+    <div class="row"><button id="no">Keep it</button><button class="go" id="yes">Discard</button></div></div>
+</div>
+<script>
+(function(){
+  var DB_URL="https://foster-shopping-list-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var $=function(i){return document.getElementById(i)};
+  var list=$("list"),hint=$("hint"),mic=$("mic");
+  var live=/^https:\/\//.test(DB_URL); DB_URL=DB_URL.replace(/\/+$/,"");
+  function rand(){var c="abcdefghjkmnpqrstuvwxyz23456789",s="",a=new Uint8Array(10);crypto.getRandomValues(a);for(var i=0;i<10;i++)s+=c[a[i]%c.length];return s;}
+  var code=(location.hash||"").replace("#","");
+  if(!/^[A-Za-z0-9-]{4,40}$/.test(code)){
+    try{code=localStorage.getItem("sl-code")||"";}catch(e){code="";}
+    if(!code) code=rand();
+    history.replaceState(null,"","#"+code);
+  }
+  try{localStorage.setItem("sl-code",code);}catch(e){}
+  var KEY="sl-cache-"+code,items={},queue=[],status="",flushing=false,base=DB_URL+"/lists/"+code;
+  try{items=JSON.parse(localStorage.getItem(KEY))||{};}catch(e){items={};}
+  function cache(){try{localStorage.setItem(KEY,JSON.stringify(items));}catch(e){}}
+  function say(t,c){hint.textContent=t;hint.className="hint"+(c?" "+c:"");}
+  var defHint="Press and hold an item to mark it as bought. Tap × to delete it.";
+
+  /* Sync */
+  function setStatus(s){status=s;render();}
+  function send(m,p,b){if(!live)return;queue.push({m:m,p:p,b:b});flush();}
+  function flush(){
+    if(flushing||!queue.length)return; flushing=true; var q=queue[0];
+    fetch(base+q.p+".json",{method:q.m,body:q.b===undefined?undefined:JSON.stringify(q.b)}).then(function(r){
+      if(!r.ok) throw r.status; queue.shift(); flushing=false; flush();
+    }).catch(function(s){flushing=false;setStatus(s===401||s===403?"Not allowed: check database rules":"Offline, will sync");});
+  }
+  setInterval(flush,5000); window.addEventListener("online",flush);
+  function setAt(path,data){
+    var p=path.split("/").filter(Boolean);
+    if(!p.length){items=data||{};return;}
+    var o=items;
+    for(var i=0;i<p.length-1;i++){if(typeof o[p[i]]!=="object"||o[p[i]]===null)o[p[i]]={};o=o[p[i]];}
+    if(data===null)delete o[p[p.length-1]]; else o[p[p.length-1]]=data;
+  }
+  function connect(){
+    if(!live)return;
+    var es=new EventSource(base+".json");
+    es.addEventListener("put",function(e){var m=JSON.parse(e.data);setAt(m.path,m.data);cache();render();});
+    es.addEventListener("patch",function(e){var m=JSON.parse(e.data);Object.keys(m.data||{}).forEach(function(k){setAt(m.path.replace(/\/$/,"")+"/"+k,m.data[k]);});cache();render();});
+    es.onopen=function(){setStatus("Synced");};
+    es.onerror=function(){setStatus("Offline, will sync");};
+  }
+
+  /* List */
+  function rows(){
+    return Object.keys(items).map(function(k){var v=items[k]||{};return{id:k,t:v.t,d:!!v.d,o:v.o||0};})
+      .filter(function(x){return x.t;}).sort(function(a,b){return a.o-b.o;});
+  }
+  function render(){
+    var r=rows(); list.innerHTML="";
+    r.forEach(function(it){
+      var li=document.createElement("li"); if(it.d) li.className="done";
+      li.innerHTML='<span class="box"></span><span class="txt"></span>';
+      li.querySelector(".txt").textContent=it.t;
+      var d=document.createElement("button"); d.className="del"; d.setAttribute("aria-label","Delete "+it.t);
+      d.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      d.addEventListener("pointerdown",function(e){e.stopPropagation();});
+      d.addEventListener("click",function(){delete items[it.id];cache();render();send("DELETE","/"+it.id);});
+      li.appendChild(d); press(li,it); list.appendChild(li);
+    });
+    var left=r.filter(function(i){return !i.d}).length;
+    var c=r.length?(left+" to buy, "+(r.length-left)+" bought"):"";
+    if(status) c+=(c?" · ":"")+status;
+    $("count").textContent=c;
+    $("empty").style.display=r.length?"none":"block";
+    $("discard").disabled=!r.length;
+  }
+  function press(li,it){
+    var t=null,sx=0,sy=0;
+    function stop(){clearTimeout(t);li.classList.remove("pressing");}
+    li.addEventListener("pointerdown",function(e){
+      sx=e.clientX;sy=e.clientY;li.classList.add("pressing");
+      t=setTimeout(function(){
+        var v=items[it.id]; if(!v)return; v.d=!v.d; cache(); render(); send("PATCH","/"+it.id,{d:v.d});
+        if(navigator.vibrate){try{navigator.vibrate(30)}catch(e){}}
+      },550);
+    });
+    li.addEventListener("pointermove",function(e){if(Math.abs(e.clientX-sx)>10||Math.abs(e.clientY-sy)>10)stop();});
+    ["pointerup","pointercancel","pointerleave"].forEach(function(n){li.addEventListener(n,stop);});
+    li.addEventListener("contextmenu",function(e){e.preventDefault();});
+  }
+  function add(text){
+    text=(text||"").trim(); if(!text)return false;
+    text=text.charAt(0).toUpperCase()+text.slice(1);
+    var id="i"+Date.now().toString(36)+Math.floor(Math.random()*1000);
+    items[id]={t:text,d:false,o:Date.now()}; cache(); render(); send("PUT","/"+id,items[id]);
+    list.lastChild.scrollIntoView({block:"nearest"}); return true;
+  }
+  function addTyped(){var v=$("in").value; if(add(v))$("in").value=""; $("in").focus();}
+  $("add").onclick=addTyped;
+  $("in").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();addTyped();}});
+
+  /* Share */
+  $("share").onclick=function(){
+    var url=location.href;
+    if(navigator.share){navigator.share({title:"Shopping list",url:url}).catch(function(){});}
+    else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){say("Link copied. Send it to the other person.");});}
+    else say(url);
+  };
+
+  /* Voice */
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,on=false;
+  if(!SR){mic.style.display="none";say("Voice isn’t supported in this browser. Open this page in Chrome on your phone.","err");}
+  else mic.onclick=function(){
+    if(on){rec.stop();return;}
+    rec=new SR(); rec.lang=navigator.language||"en-US"; rec.interimResults=true; rec.maxAlternatives=1;
+    var finalText="";
+    rec.onstart=function(){on=true;mic.classList.add("on");say("Listening… say an item. Say several by pausing with a comma.","live");};
+    rec.onresult=function(e){
+      var tmp="";
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        if(e.results[i].isFinal)finalText+=e.results[i][0].transcript+" "; else tmp+=e.results[i][0].transcript;
+      }
+      if(tmp)say("Heard: "+tmp,"live");
+    };
+    rec.onerror=function(e){
+      var m=e.error==="not-allowed"||e.error==="service-not-allowed"?"Microphone is blocked. Allow microphone access for this page in your browser settings.":e.error==="no-speech"?"Didn’t hear anything. Tap the microphone and try again.":"Voice input failed ("+e.error+"). You can type instead.";
+      say(m,"err"); finalText="";
+    };
+    rec.onend=function(){
+      on=false;mic.classList.remove("on");
+      var parts=finalText.split(/,|\bnext item\b/i).map(function(p){return p.trim()}).filter(Boolean),n=0;
+      parts.forEach(function(p){if(add(p))n++;});
+      if(n)say("Added "+n+(n===1?" item":" items")+" by voice."); else if(hint.className.indexOf("err")<0)say(defHint);
+    };
+    try{rec.start();}catch(e){say("Couldn’t start the microphone. Try again.","err");}
+  };
+
+  /* Discard */
+  var sheet=$("sheet");
+  $("discard").onclick=function(){
+    var n=rows().length;
+    $("sp").textContent="This removes all "+n+(n===1?" item":" items")+" from the list"+(live?" for everyone sharing it":"")+". You can’t undo it.";
+    sheet.classList.add("show"); $("no").focus();
+  };
+  $("no").onclick=function(){sheet.classList.remove("show");};
+  sheet.addEventListener("click",function(e){if(e.target===sheet)sheet.classList.remove("show");});
+  $("yes").onclick=function(){items={};cache();render();send("DELETE","");sheet.classList.remove("show");say("List discarded. Start a new one below.");};
+
+  render(); say(defHint);
+  if(!live) say("Not shared yet: the database address hasn’t been added to this file.","err");
+  connect();
+})();
+</script>
+</body>
+</html>
