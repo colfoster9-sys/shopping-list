@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shopping list</title>
 <meta name="claude:search" content="A simple phone-friendly shopping list that two people can share and update together. Add items by typing or by speaking with the microphone button. Items sit in a vertical list on a light background; press and hold an item to strike it through as bought, and discard the whole list when finished. Similar to a grocery checklist app.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#f4f7f5">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light;--bg:#f4f7f5;--ink:#1c2a24;--mute:#6b7a73;--line:#dbe4df;--accent:#1f7a55;--accent-ink:#fff;--card:#fff;--danger:#b3372e;
@@ -228,6 +232,7 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
   render(); say(defHint);
   if(!live) say("Not shared yet: the database address hasn’t been added to this file.","err");
   connect();
+  if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}
 })();
 </script>
 </body>
