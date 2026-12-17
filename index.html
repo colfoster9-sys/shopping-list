@@ -67,6 +67,17 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .row{display:flex;gap:10px}
 .row button{flex:1;height:52px;border-radius:12px;font:inherit;font-weight:700;font-size:16px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .row .go{background:var(--danger);border-color:var(--danger);color:#fff}
+li .ico{flex:none;width:44px;height:44px;margin-left:-6px;margin-right:-4px;padding:0;border:0;background:transparent;font-size:26px;line-height:1;border-radius:12px;display:grid;place-items:center;cursor:pointer;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+li .ico:active{background:#e6efe9}
+li.done .ico{opacity:.45}
+.tools{text-align:center;padding:0 16px 8px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--mute);font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;min-height:32px}
+.chip[aria-pressed="true"]{color:var(--accent);border-color:#a9d3bf}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));max-width:536px;margin:0 auto;background:#24332c;color:#fff;border-radius:12px;padding:6px 6px 6px 16px;display:none;align-items:center;justify-content:space-between;gap:12px;z-index:15;font-size:15px}
+.toast.show{display:flex}
+.toast button{border:0;background:transparent;color:#8fe0b8;font:inherit;font-weight:700;padding:0 14px;min-height:44px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:48vh;overflow-y:auto;margin-bottom:14px}
+.grid button{font-size:28px;height:52px;border:0;background:var(--bg);border-radius:10px;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
 </style>
 </head>
 <body>
@@ -77,11 +88,17 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
   </header>
   <main><ul id="list"></ul><div class="empty" id="empty"><b>Nothing on the list</b>Type an item below or tap the microphone and say it.</div></main>
   <div class="hint" id="hint">Press and hold an item to mark it as bought.</div>
+  <div class="tools"><button class="chip" id="awake" aria-pressed="true"></button></div>
+  <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo">Undo</button></div>
   <footer>
     <button class="btn mic" id="mic" aria-label="Add by voice"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <input id="in" type="text" placeholder="Add an item" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" aria-label="Item">
     <button class="btn" id="add" aria-label="Add item"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   </footer>
+</div>
+<div class="sheet" id="pick" role="dialog" aria-modal="true" aria-labelledby="pt">
+  <div class="panel"><h2 id="pt">Choose an icon</h2><p>Tap one to use it for this item.</p><div class="grid" id="grid"></div>
+    <div class="row"><button id="pclose">Cancel</button></div></div>
 </div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="st">
   <div class="panel"><h2 id="st">Discard this list?</h2><p id="sp"></p>
@@ -135,19 +152,22 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
 
   /* List */
   function rows(){
-    return Object.keys(items).map(function(k){var v=items[k]||{};return{id:k,t:v.t,d:!!v.d,o:v.o||0};})
+    return Object.keys(items).map(function(k){var v=items[k]||{};return{id:k,t:v.t,d:!!v.d,o:v.o||0,e:v.e||""};})
       .filter(function(x){return x.t;}).sort(function(a,b){return a.o-b.o;});
   }
   function render(){
     var r=rows(); list.innerHTML="";
     r.forEach(function(it){
       var li=document.createElement("li"); if(it.d) li.className="done";
-      li.innerHTML='<span class="box"></span><span class="txt"></span>';
+      li.innerHTML='<span class="box"></span><button class="ico" aria-label="Change icon"></button><span class="txt"></span>';
+      var ib=li.querySelector(".ico"); ib.textContent=it.e||guess(it.t)||"🛒";
+      ib.addEventListener("pointerdown",function(e){e.stopPropagation();});
+      ib.addEventListener("click",function(){openPick(it.id);});
       li.querySelector(".txt").textContent=it.t;
       var d=document.createElement("button"); d.className="del"; d.setAttribute("aria-label","Delete "+it.t);
       d.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       d.addEventListener("pointerdown",function(e){e.stopPropagation();});
-      d.addEventListener("click",function(){delete items[it.id];cache();render();send("DELETE","/"+it.id);});
+      d.addEventListener("click",function(){var old=items[it.id];delete items[it.id];cache();render();send("DELETE","/"+it.id);offerUndo("Item deleted",function(){items[it.id]=old;cache();render();send("PUT","/"+it.id,old);});});
       li.appendChild(d); press(li,it); list.appendChild(li);
     });
     var left=r.filter(function(i){return !i.d}).length;
@@ -175,7 +195,7 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
     text=(text||"").trim(); if(!text)return false;
     text=text.charAt(0).toUpperCase()+text.slice(1);
     var id="i"+Date.now().toString(36)+Math.floor(Math.random()*1000);
-    items[id]={t:text,d:false,o:Date.now()}; cache(); render(); send("PUT","/"+id,items[id]);
+    items[id]={t:text,d:false,o:Date.now(),e:guess(text)}; cache(); render(); send("PUT","/"+id,items[id]);
     list.lastChild.scrollIntoView({block:"nearest"}); return true;
   }
   function addTyped(){var v=$("in").value; if(add(v))$("in").value=""; $("in").focus();}
@@ -227,7 +247,57 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
   };
   $("no").onclick=function(){sheet.classList.remove("show");};
   sheet.addEventListener("click",function(e){if(e.target===sheet)sheet.classList.remove("show");});
-  $("yes").onclick=function(){items={};cache();render();send("DELETE","");sheet.classList.remove("show");say("List discarded. Start a new one below.");};
+  $("yes").onclick=function(){var old=items;items={};cache();render();send("DELETE","");sheet.classList.remove("show");say("List discarded. Start a new one below.");offerUndo("List discarded",function(){items=old;cache();render();send("PUT","",old);});};
+
+  /* Icons */
+  var EM="🥛 milk cream yoghurt yogurt;🧀 cheese;🧈 butter margarine;🥚 egg;🍞 bread toast loaf bun baguette roll;🥐 croissant;🍎 apple;🍌 banana;🍊 orange mandarin clementine;🍋 lemon lime;🍇 grape;🍓 strawberry blueberry raspberry berry;🍉 watermelon melon;🍑 peach nectarine apricot;🍐 pear;🍍 pineapple;🥭 mango;🥑 avocado;🍅 tomato;🥕 carrot;🥔 potato;🧅 onion;🧄 garlic;🥦 broccoli cauliflower;🥬 lettuce spinach cabbage salad kale;🥒 cucumber zucchini courgette;🌽 corn;🌶️ chilli chili;🍄 mushroom;🥜 peanut nut almond cashew;🍗 chicken turkey;🥩 beef steak mince lamb pork meat;🥓 bacon ham sausage;🐟 fish salmon tuna;🦐 prawn shrimp;🍝 pasta spaghetti noodle;🍚 rice;🥣 cereal oat porridge muesli;🍕 pizza;🍔 burger;🥫 can tin bean soup sauce ketchup;🍯 honey jam;🧂 salt pepper spice;🫒 oil olive;🍫 chocolate;🍪 biscuit cookie;🍰 cake;🥧 pie;🍬 sweet lolly candy;🍦 icecream;🍿 popcorn chip crisp;☕ coffee tea;🧃 juice;💧 water;🥤 soda cola drink;🍺 beer;🍷 wine;🧊 ice;🧻 tissue toilet;🧼 soap handwash;🧴 shampoo conditioner lotion sunscreen;🪥 toothbrush toothpaste;🧽 sponge;🧹 broom;🧺 laundry detergent;🗑️ bin rubbish;🔋 battery;💡 bulb;🕯️ candle;🐕 dog;🐈 cat;👶 nappy diaper baby;💊 medicine tablet paracetamol vitamin;🩹 plaster bandaid;💐 flower;🎁 gift;✏️ pen pencil;🔨 hammer",
+      MAP={},ALL=["🛒"];
+  EM.split(";").forEach(function(r){var i=r.indexOf(" "),e=r.slice(0,i);ALL.push(e);r.slice(i+1).split(" ").forEach(function(w){MAP[w]=e;});});
+  function guess(t){
+    var w=(t||"").toLowerCase().replace("ice cream","icecream").match(/[a-z]+/g)||[];
+    for(var i=w.length-1;i>=0;i--){
+      var x=w[i],c=[x,x.replace(/ies$/,"y"),x.replace(/es$/,""),x.replace(/s$/,"")];
+      for(var j=0;j<c.length;j++) if(MAP.hasOwnProperty(c[j])) return MAP[c[j]];
+    }
+    return "";
+  }
+  var pick=$("pick"),pickId=null,grid=$("grid");
+  ALL.forEach(function(e){
+    var b=document.createElement("button"); b.textContent=e; b.setAttribute("aria-label","Icon "+e);
+    b.onclick=function(){
+      if(pickId&&items[pickId]){items[pickId].e=e;cache();render();send("PATCH","/"+pickId,{e:e});}
+      pick.classList.remove("show");
+    };
+    grid.appendChild(b);
+  });
+  function openPick(id){pickId=id;pick.classList.add("show");}
+  $("pclose").onclick=function(){pick.classList.remove("show");};
+  pick.addEventListener("click",function(e){if(e.target===pick)pick.classList.remove("show");});
+
+  /* Undo */
+  var toast=$("toast"),tt=null,undoFn=null;
+  function offerUndo(msg,fn){
+    undoFn=fn; $("tmsg").textContent=msg; toast.classList.add("show");
+    clearTimeout(tt); tt=setTimeout(function(){toast.classList.remove("show");undoFn=null;},6000);
+  }
+  $("undo").onclick=function(){if(undoFn)undoFn(); undoFn=null; toast.classList.remove("show"); clearTimeout(tt);};
+
+  /* Keep screen on */
+  var wl=null,awake=true,chip=$("awake");
+  try{awake=localStorage.getItem("sl-awake")!=="0";}catch(e){}
+  function lock(){
+    if(!awake||!navigator.wakeLock||document.visibilityState!=="visible"||wl)return;
+    navigator.wakeLock.request("screen").then(function(l){wl=l;l.addEventListener("release",function(){wl=null;});}).catch(function(){});
+  }
+  function unlock(){if(wl){wl.release().catch(function(){});wl=null;}}
+  function paint(){chip.textContent="Screen stays on: "+(awake?"on":"off");chip.setAttribute("aria-pressed",awake?"true":"false");}
+  if(!navigator.wakeLock) chip.style.display="none";
+  else{
+    paint(); lock();
+    chip.onclick=function(){awake=!awake;try{localStorage.setItem("sl-awake",awake?"1":"0");}catch(e){} if(awake)lock(); else unlock(); paint();};
+    document.addEventListener("visibilitychange",lock);
+    document.addEventListener("pointerdown",lock);
+  }
 
   render(); say(defHint);
   if(!live) say("Not shared yet: the database address hasn’t been added to this file.","err");
