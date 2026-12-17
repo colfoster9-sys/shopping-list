@@ -67,7 +67,7 @@ input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .row{display:flex;gap:10px}
 .row button{flex:1;height:52px;border-radius:12px;font:inherit;font-weight:700;font-size:16px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .row .go{background:var(--danger);border-color:var(--danger);color:#fff}
-li .ico{flex:none;width:44px;height:44px;margin-left:-6px;margin-right:-4px;padding:0;border:0;background:transparent;font-size:26px;line-height:1;border-radius:12px;display:grid;place-items:center;cursor:pointer;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+li .ico{flex:none;width:44px;height:44px;margin-left:0;margin-right:-6px;padding:0;border:0;background:transparent;font-size:26px;line-height:1;border-radius:12px;display:grid;place-items:center;cursor:pointer;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
 li .ico:active{background:#e6efe9}
 li.done .ico{opacity:.45}
 .tools{text-align:center;padding:0 16px 8px}
@@ -159,7 +159,7 @@ li.done .ico{opacity:.45}
     var r=rows(); list.innerHTML="";
     r.forEach(function(it){
       var li=document.createElement("li"); if(it.d) li.className="done";
-      li.innerHTML='<span class="box"></span><button class="ico" aria-label="Change icon"></button><span class="txt"></span>';
+      li.innerHTML='<span class="box"></span><span class="txt"></span><button class="ico" aria-label="Change icon"></button>';
       var ib=li.querySelector(".ico"); ib.textContent=it.e||guess(it.t)||"🛒";
       ib.addEventListener("pointerdown",function(e){e.stopPropagation();});
       ib.addEventListener("click",function(){openPick(it.id);});
@@ -250,11 +250,12 @@ li.done .ico{opacity:.45}
   $("yes").onclick=function(){var old=items;items={};cache();render();send("DELETE","");sheet.classList.remove("show");say("List discarded. Start a new one below.");offerUndo("List discarded",function(){items=old;cache();render();send("PUT","",old);});};
 
   /* Icons */
-  var EM="🥛 milk cream yoghurt yogurt;🧀 cheese;🧈 butter margarine;🥚 egg;🍞 bread toast loaf bun baguette roll;🥐 croissant;🍎 apple;🍌 banana;🍊 orange mandarin clementine;🍋 lemon lime;🍇 grape;🍓 strawberry blueberry raspberry berry;🍉 watermelon melon;🍑 peach nectarine apricot;🍐 pear;🍍 pineapple;🥭 mango;🥑 avocado;🍅 tomato;🥕 carrot;🥔 potato;🧅 onion;🧄 garlic;🥦 broccoli cauliflower;🥬 lettuce spinach cabbage salad kale;🥒 cucumber zucchini courgette;🌽 corn;🌶️ chilli chili;🍄 mushroom;🥜 peanut nut almond cashew;🍗 chicken turkey;🥩 beef steak mince lamb pork meat;🥓 bacon ham sausage;🐟 fish salmon tuna;🦐 prawn shrimp;🍝 pasta spaghetti noodle;🍚 rice;🥣 cereal oat porridge muesli;🍕 pizza;🍔 burger;🥫 can tin bean soup sauce ketchup;🍯 honey jam;🧂 salt pepper spice;🫒 oil olive;🍫 chocolate;🍪 biscuit cookie;🍰 cake;🥧 pie;🍬 sweet lolly candy;🍦 icecream;🍿 popcorn chip crisp;☕ coffee tea;🧃 juice;💧 water;🥤 soda cola drink;🍺 beer;🍷 wine;🧊 ice;🧻 tissue toilet;🧼 soap handwash;🧴 shampoo conditioner lotion sunscreen;🪥 toothbrush toothpaste;🧽 sponge;🧹 broom;🧺 laundry detergent;🗑️ bin rubbish;🔋 battery;💡 bulb;🕯️ candle;🐕 dog;🐈 cat;👶 nappy diaper baby;💊 medicine tablet paracetamol vitamin;🩹 plaster bandaid;💐 flower;🎁 gift;✏️ pen pencil;🔨 hammer",
+  var EM="🥛 milk cream yoghurt yogurt;🧀 cheese;🧈 butter margarine;🥚 egg;🍞 bread toast loaf bun baguette;🥐 croissant;🍎 apple;🍌 banana;🍊 orange mandarin clementine;🍋 lemon lime;🍇 grape;🍓 strawberry blueberry raspberry berry;🍉 watermelon melon;🍑 peach nectarine apricot;🍐 pear;🍍 pineapple;🥭 mango;🥑 avocado;🍅 tomato;🥕 carrot;🥔 potato;🧅 onion;🧄 garlic;🥦 broccoli cauliflower;🥬 lettuce spinach cabbage salad kale;🥒 cucumber zucchini courgette;🌽 corn;🌶️ chilli chili;🍄 mushroom;🥜 peanut nut almond cashew;🍗 chicken turkey;🥩 beef steak mince lamb pork meat;🥓 bacon ham sausage;🐟 fish salmon tuna;🦐 prawn shrimp;🍝 pasta spaghetti noodle;🍚 rice;🥣 cereal oat porridge muesli;🍕 pizza;🍔 burger;🥫 can tin bean soup sauce ketchup;🍯 honey jam;🧂 salt pepper spice;🫒 oil olive;🍫 chocolate;🍪 biscuit cookie;🍰 cake;🥧 pie;🍬 sweet lolly candy;🍦 icecream;🍿 popcorn chip crisp;☕ coffee tea;🧃 juice;💧 water;🥤 soda cola drink;🍺 beer;🍷 wine;🧊 ice;🧻 tissue toilet;🧼 soap handwash;🧴 shampoo conditioner lotion sunscreen;🪥 toothbrush toothpaste;🧽 sponge;🧹 broom;🧺 laundry detergent;🗑️ bin rubbish;🔋 battery;💡 bulb;🕯️ candle;🐕 dog;🐈 cat;👶 nappy diaper baby;💊 medicine tablet paracetamol vitamin;🩹 plaster bandaid;💐 flower;🎁 gift;✏️ pen pencil;🔨 hammer;🍠 kumara;🌭 hotdog",
       MAP={},ALL=["🛒"];
   EM.split(";").forEach(function(r){var i=r.indexOf(" "),e=r.slice(0,i);ALL.push(e);r.slice(i+1).split(" ").forEach(function(w){MAP[w]=e;});});
+  var RULES=[[/\bspray/,"🧴"],[/toilet (roll|paper|tissue)|loo roll|kitchen (roll|towel)|paper towel/,"🧻"],[/(bin|rubbish|garbage) bag/,"🗑️"],[/washing (powder|liquid)|laundry|detergent|fabric soft/,"🧺"],[/dish ?wash|washing.?up/,"🧽"],[/sweet potato/,"🍠"],[/ice cream/,"🍦"],[/hot dog/,"🌭"]];
   function guess(t){
-    var w=(t||"").toLowerCase().replace("ice cream","icecream").match(/[a-z]+/g)||[];
+    var lc=(t||"").toLowerCase(); for(var r=0;r<RULES.length;r++) if(RULES[r][0].test(lc)) return RULES[r][1]; var w=lc.match(/[a-z]+/g)||[];
     for(var i=w.length-1;i>=0;i--){
       var x=w[i],c=[x,x.replace(/ies$/,"y"),x.replace(/es$/,""),x.replace(/s$/,"")];
       for(var j=0;j<c.length;j++) if(MAP.hasOwnProperty(c[j])) return MAP[c[j]];
