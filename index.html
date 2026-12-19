@@ -76,8 +76,14 @@ li.done .ico{opacity:.45}
 .toast{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));max-width:536px;margin:0 auto;background:#24332c;color:#fff;border-radius:12px;padding:6px 6px 6px 16px;display:none;align-items:center;justify-content:space-between;gap:12px;z-index:15;font-size:15px}
 .toast.show{display:flex}
 .toast button{border:0;background:transparent;color:#8fe0b8;font:inherit;font-weight:700;padding:0 14px;min-height:44px}
-.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:48vh;overflow-y:auto;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:28vh;overflow-y:auto;margin-bottom:14px}
 .grid button{font-size:28px;height:52px;border:0;background:var(--bg);border-radius:10px;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.cat h3{margin:20px 4px 8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:700}
+#pick .panel{max-height:92vh;overflow-y:auto}
+#pick .panel p{margin:0 0 8px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chips button{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px;padding:8px 12px;border-radius:999px;min-height:40px}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 </style>
 </head>
 <body>
@@ -86,7 +92,7 @@ li.done .ico{opacity:.45}
     <div><h1><span class="sr">Shopping list</span><svg viewBox="0 0 64 56" aria-hidden="true"><path d="M15 27C15 3 49 3 49 27" fill="none" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/><rect x="9" y="10" width="9" height="28" rx="4.5" transform="rotate(-18 14 26)" fill="#e2a85c"/><path d="M27 28C21 14 29 8 32 5C35 8 43 14 37 28Z" fill="#3c9a62"/><path d="M41 28L51 12" stroke="#ee8a2b" stroke-width="5" stroke-linecap="round"/><path d="M51 12l3-5M51 12l-1-6M51 12l5-2" stroke="#3c9a62" stroke-width="2" stroke-linecap="round"/><circle cx="22" cy="27" r="6" fill="#d9453a"/><path d="M22 21q1-3 3-3" stroke="#3c9a62" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M8 27H56L51 50Q50.500 52 48 52H16Q13.500 52 13 50Z" fill="#c98a4b"/><path d="M10 34H54M12 41H52M13.500 47H50.500M22 28L24 52M32 28V52M42 28L40 52" stroke="#a8692f" stroke-width="1.4" fill="none"/><rect x="6" y="24" width="52" height="5" rx="2.500" fill="#a8692f"/></svg></h1><div class="count" id="count"></div></div>
     <div class="acts"><button class="discard share" id="share">Share</button><button class="discard" id="discard">Discard list</button></div>
   </header>
-  <main><ul id="list"></ul><div class="empty" id="empty"><b>Nothing on the list</b>Type an item below or tap the microphone and say it.</div></main>
+  <main><div id="list"></div><div class="empty" id="empty"><b>Nothing on the list</b>Type an item below or tap the microphone and say it.</div></main>
   <div class="hint" id="hint">Press and hold an item to mark it as bought.</div>
   <div class="tools"><button class="chip" id="awake" aria-pressed="true"></button></div>
   <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo">Undo</button></div>
@@ -97,8 +103,8 @@ li.done .ico{opacity:.45}
   </footer>
 </div>
 <div class="sheet" id="pick" role="dialog" aria-modal="true" aria-labelledby="pt">
-  <div class="panel"><h2 id="pt">Choose an icon</h2><p>Tap one to use it for this item.</p><div class="grid" id="grid"></div>
-    <div class="row"><button id="pclose">Cancel</button></div></div>
+  <div class="panel"><h2 id="pt">Edit item</h2><p>Category</p><div class="chips" id="chips"></div><p>Icon</p><div class="grid" id="grid"></div>
+    <div class="row"><button id="pclose">Done</button></div></div>
 </div>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="st">
   <div class="panel"><h2 id="st">Discard this list?</h2><p id="sp"></p>
@@ -152,12 +158,14 @@ li.done .ico{opacity:.45}
 
   /* List */
   function rows(){
-    return Object.keys(items).map(function(k){var v=items[k]||{};return{id:k,t:v.t,d:!!v.d,o:v.o||0,e:v.e||""};})
+    return Object.keys(items).map(function(k){var v=items[k]||{};return{id:k,t:v.t,d:!!v.d,o:v.o||0,e:v.e||"",c:v.c||catOf(v.t,v.e||"")};})
       .filter(function(x){return x.t;}).sort(function(a,b){return a.o-b.o;});
   }
   function render(){
-    var r=rows(); list.innerHTML="";
+    var r=rows(); list.innerHTML=""; var groups={};
     r.forEach(function(it){
+      var cn=CATS.indexOf(it.c)>=0?it.c:"Miscellaneous";
+      if(!groups[cn]){var g=document.createElement("div"),h=document.createElement("h3"),u=document.createElement("ul");g.className="cat";h.textContent=cn;g.appendChild(h);g.appendChild(u);groups[cn]=u;}
       var li=document.createElement("li"); if(it.d) li.className="done";
       li.innerHTML='<span class="box"></span><span class="txt"></span><button class="ico" aria-label="Change icon"></button>';
       var ib=li.querySelector(".ico"); ib.textContent=it.e||guess(it.t)||"🛒";
@@ -168,8 +176,9 @@ li.done .ico{opacity:.45}
       d.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       d.addEventListener("pointerdown",function(e){e.stopPropagation();});
       d.addEventListener("click",function(){var old=items[it.id];delete items[it.id];cache();render();send("DELETE","/"+it.id);offerUndo("Item deleted",function(){items[it.id]=old;cache();render();send("PUT","/"+it.id,old);});});
-      li.appendChild(d); press(li,it); list.appendChild(li);
+      li.appendChild(d); press(li,it); li.dataset.id=it.id; groups[cn].appendChild(li);
     });
+    CATS.forEach(function(c){if(groups[c])list.appendChild(groups[c].parentNode);});
     var left=r.filter(function(i){return !i.d}).length;
     var c=r.length?(left+" to buy, "+(r.length-left)+" bought"):"";
     if(status) c+=(c?" · ":"")+status;
@@ -195,8 +204,8 @@ li.done .ico{opacity:.45}
     text=(text||"").trim(); if(!text)return false;
     text=text.charAt(0).toUpperCase()+text.slice(1);
     var id="i"+Date.now().toString(36)+Math.floor(Math.random()*1000);
-    items[id]={t:text,d:false,o:Date.now(),e:guess(text)}; cache(); render(); send("PUT","/"+id,items[id]);
-    list.lastChild.scrollIntoView({block:"nearest"}); return true;
+    var em=guess(text); items[id]={t:text,d:false,o:Date.now(),e:em,c:catOf(text,em)}; cache(); render(); send("PUT","/"+id,items[id]);
+    var nn=list.querySelector('[data-id="'+id+'"]'); if(nn) nn.scrollIntoView({block:"nearest"}); return true;
   }
   function addTyped(){var v=$("in").value; if(add(v))$("in").value=""; $("in").focus();}
   $("add").onclick=addTyped;
@@ -262,7 +271,15 @@ li.done .ico{opacity:.45}
     }
     return "";
   }
-  var pick=$("pick"),pickId=null,grid=$("grid");
+  var CE="Fruit & veg|🍎 🍌 🍊 🍋 🍇 🍓 🍉 🍑 🍐 🍍 🥭 🥑 🍅 🥕 🥔 🧅 🧄 🥦 🥬 🥒 🌽 🌶️ 🍄 🍠;Dairy & eggs|🥛 🧀 🧈 🥚;Meat & fish|🍗 🥩 🥓 🐟 🦐 🌭;Bakery|🍞 🥐 🥧 🍰;Pantry|🥜 🍝 🍚 🥣 🍕 🍔 🥫 🍯 🧂 🫒;Drinks|☕ 🧃 💧 🥤 🍺 🍷 🧊;Snacks & sweets|🍫 🍪 🍬 🍦 🍿;Household|🧻 🧽 🧹 🧺 🗑️ 🔋 💡 🕯️ 🔨 ✏️ 🎁 💐 🐕 🐈;Health & personal|🧼 🧴 🪥 👶 💊 🩹",
+      CATS=[],CATOF={};
+  CE.split(";").forEach(function(r){var a=r.split("|");CATS.push(a[0]);a[1].split(" ").forEach(function(e){CATOF[e]=a[0];});});
+  CATS.push("Miscellaneous");
+  function catOf(t,e){
+    if(/spray|cleaner|bleach|washing|laundry|detergent|dishwash/.test((t||"").toLowerCase())) return "Household";
+    return CATOF[e||guess(t)]||"Miscellaneous";
+  }
+  var pick=$("pick"),pickId=null,grid=$("grid"),chips=$("chips");
   ALL.forEach(function(e){
     var b=document.createElement("button"); b.textContent=e; b.setAttribute("aria-label","Icon "+e);
     b.onclick=function(){
@@ -271,7 +288,15 @@ li.done .ico{opacity:.45}
     };
     grid.appendChild(b);
   });
-  function openPick(id){pickId=id;pick.classList.add("show");}
+  function paintChips(){
+    var v=items[pickId]; if(!v)return; var cur=v.c||catOf(v.t,v.e||""); chips.innerHTML="";
+    CATS.forEach(function(c){
+      var b=document.createElement("button"); b.textContent=c; if(c===cur)b.className="on";
+      b.onclick=function(){if(!items[pickId])return;items[pickId].c=c;cache();render();send("PATCH","/"+pickId,{c:c});paintChips();};
+      chips.appendChild(b);
+    });
+  }
+  function openPick(id){pickId=id;paintChips();pick.classList.add("show");}
   $("pclose").onclick=function(){pick.classList.remove("show");};
   pick.addEventListener("click",function(e){if(e.target===pick)pick.classList.remove("show");});
 
